@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presupuesto al instante · Rotulación XYZ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F6F1E8;
+    --bg-2: #EFE6D4;
+    --ink: #1A1714;
+    --ink-soft: #4A413A;
+    --accent: #B84A2C;
+    --accent-deep: #8C2F18;
+    --accent-soft: #F0D6CC;
+    --user-bubble: #1A1714;
+    --bot-bubble: #FFFFFF;
+    --success: #4A6B47;
+    --line: #D9CEB9;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'Manrope', sans-serif;
+    background:
+      radial-gradient(circle at 10% 0%, var(--accent-soft) 0%, transparent 35%),
+      radial-gradient(circle at 100% 100%, #E8DCC4 0%, transparent 40%),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    overflow-x: hidden;
+  }
+
+  /* Patrón de granulado */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.4;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    z-index: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 560px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.6) inset,
+      0 30px 60px -20px rgba(26, 23, 20, 0.25),
+      0 12px 24px -10px rgba(184, 74, 44, 0.15);
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    height: min(720px, calc(100vh - 48px));
+  }
+
+  /* Header */
+  .header {
+    padding: 22px 26px 20px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: linear-gradient(180deg, #FBF6EC 0%, var(--bg) 100%);
+  }
+
+  .avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--ink);
+    display: grid;
+    place-items: center;
+    color: var(--bg);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .avatar::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 1.5px solid var(--accent);
+    opacity: 0.4;
+  }
+  .avatar svg { width: 22px; height: 22px; }
+
+  .header-text h1 {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    font-variation-settings: "opsz" 30;
+  }
+  .header-text .status {
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .status::before {
+    content: '';
+    width: 7px; height: 7px;
+    background: var(--success);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(74, 107, 71, 0.2);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(74, 107, 71, 0.2); }
+    50%      { box-shadow: 0 0 0 5px rgba(74, 107, 71, 0.05); }
+  }
+
+  /* Chat area */
+  .chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 22px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+  .chat::-webkit-scrollbar { width: 6px; }
+  .chat::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+
+  /* Mensajes */
+  .msg {
+    max-width: 82%;
+    padding: 12px 16px;
+    border-radius: 18px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    animation: appear 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+    word-wrap: break-word;
+  }
+  @keyframes appear {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg.bot {
+    background: var(--bot-bubble);
+    color: var(--ink);
+    border-top-left-radius: 4px;
+    align-self: flex-start;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px -4px rgba(0,0,0,0.08);
+    border: 1px solid rgba(0,0,0,0.04);
+  }
+  .msg.user {
+    background: var(--user-bubble);
+    color: var(--bg);
+    border-top-right-radius: 4px;
+    align-self: flex-end;
+  }
+  .msg b { font-weight: 600; color: var(--accent-deep); }
+  .msg.user b { color: var(--accent-soft); }
+
+  /* Typing indicator */
+  .typing {
+    background: var(--bot-bubble);
+    border-radius: 18px;
+    border-top-left-radius: 4px;
+    padding: 14px 18px;
+    align-self: flex-start;
+    display: flex;
+    gap: 4px;
+    border: 1px solid rgba(0,0,0,0.04);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .typing span {
+    width: 7px; height: 7px;
+    background: var(--ink-soft);
+    border-radius: 50%;
+    animation: typing 1.4s ease-in-out infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing {
+    0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+    30%           { opacity: 1; transform: translateY(-4px); }
+  }
+
+  /* Input area */
+  .input-area {
+    padding: 14px 18px 18px;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .qr-btn {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 9px 16px;
+    font-size: 13.5px;
+    font-family: inherit;
+    color: var(--ink);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    font-weight: 500;
+  }
+  .qr-btn:hover {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+    transform: translateY(-1px);
+  }
+  .qr-btn:active { transform: translateY(0); }
+
+  .input-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .input-row input {
+    flex: 1;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 12px 18px;
+    font-size: 14.5px;
+    font-family: inherit;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-row input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(184, 74, 44, 0.1);
+  }
+  .input-row button {
+    background: var(--accent);
+    border: none;
+    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    color: white;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: all 0.18s ease;
+    flex-shrink: 0;
+  }
+  .input-row button:hover {
+    background: var(--accent-deep);
+    transform: scale(1.05);
+  }
+  .input-row button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .input-row button svg { width: 18px; height: 18px; }
+
+  /* Tarjeta de presupuesto */
+  .quote-card {
+    background: var(--ink);
+    color: var(--bg);
+    border-radius: 18px;
+    padding: 24px;
+    margin: 6px 0;
+    box-shadow: 0 12px 30px -10px rgba(26, 23, 20, 0.4);
+    align-self: stretch;
+    max-width: 100%;
+    animation: appear 0.5s cubic-bezier(0.2, 0.9, 0.3, 1);
+    position: relative;
+    overflow: hidden;
+  }
+  .quote-card::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 120px; height: 120px;
+    background: var(--accent);
+    border-radius: 50%;
+    opacity: 0.5;
+    filter: blur(40px);
+  }
+  .quote-card-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--accent-soft);
+    font-weight: 600;
+    margin-bottom: 6px;
+    position: relative;
+  }
+  .quote-card h2 {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 400;
+    margin-bottom: 18px;
+    line-height: 1.3;
+    color: var(--bg-2);
+    position: relative;
+  }
+  .quote-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 18px;
+    padding-bottom: 18px;
+    border-bottom: 1px dashed rgba(246, 241, 232, 0.15);
+    position: relative;
+  }
+  .quote-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: rgba(246, 241, 232, 0.7);
+  }
+  .quote-row span:last-child { color: var(--bg); font-variant-numeric: tabular-nums; }
+  .quote-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    position: relative;
+  }
+  .quote-total-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent-soft);
+  }
+  .quote-total-amount {
+    font-family: 'Fraunces', serif;
+    font-size: 38px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variation-settings: "opsz" 60;
+    color: var(--bg);
+  }
+  .quote-note {
+    font-size: 11px;
+    color: rgba(246, 241, 232, 0.5);
+    margin-top: 10px;
+    position: relative;
+  }
+
+  .footer-note {
+    text-align: center;
+    font-size: 11px;
+    color: var(--ink-soft);
+    padding: 8px 0 0;
+    opacity: 0.7;
+  }
+
+  /* Restart button */
+  .restart {
+    background: transparent;
+    border: 1px dashed var(--line);
+    color: var(--ink-soft);
+    padding: 10px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    margin: 14px auto 0;
+    display: block;
+    transition: all 0.2s;
+  }
+  .restart:hover {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+    border-style: solid;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="avatar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M12 2 L13.5 8.5 L20 10 L13.5 11.5 L12 18 L10.5 11.5 L4 10 L10.5 8.5 Z"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>Presupuesto al instante</h1>
+      <div class="status">Asistente activo · Respuesta inmediata</div>
+    </div>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="input-area">
+    <div class="quick-replies" id="quick-replies"></div>
+    <div class="input-row" id="input-row" style="display:none;">
+      <input type="text" id="user-input" placeholder="Escribe aquí..." autocomplete="off">
+      <button id="send-btn" aria-label="Enviar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+    <p class="footer-note">Estimación orientativa · IVA incluido · Sin compromiso</p>
+  </div>
+</div>
+
+<script>
+// =======================================================
+// DATOS DEL CATÁLOGO (cuando conectes con la API real,
+// estos vendrán del Apps Script)
+// =======================================================
+const CATALOGO = {
+  tipos_trabajo: [
+    { id: 'vinilo_escaparate', label: 'Vinilo escaparate', material: 'Vinilo polimérico color', tipo: 'Vinilo' },
+    { id: 'lona', label: 'Lona / banner', material: 'Lona PVC frontlit 440g', tipo: 'Lona' },
+    { id: 'cartel_rigido', label: 'Cartel rígido', material: 'Dibond 3mm', tipo: 'Rigido' },
+    { id: 'rotulacion_vehiculo', label: 'Rotulación vehículo', material: 'Vinilo polimérico color', tipo: 'Vinilo' },
+    { id: 'metacrilato', label: 'Metacrilato / corpóreo', material: 'Metacrilato transparente 3mm', tipo: 'Rigido' },
+    { id: 'otro', label: 'Otro', material: 'Vinilo monomérico blanco brillo', tipo: 'Vinilo' }
+  ],
+  // Precios m² aproximados (los reales vendrán del Sheets)
+  costes_material: {
+    'Vinilo polimérico color': { coste: 7.80, merma: 0.10 },
+    'Lona PVC frontlit 440g':  { coste: 5.20, merma: 0.05 },
+    'Dibond 3mm':              { coste: 32.00, merma: 0.10 },
+    'Metacrilato transparente 3mm': { coste: 35.00, merma: 0.15 },
+    'Vinilo monomérico blanco brillo': { coste: 4.50, merma: 0.10 }
+  },
+  instalaciones: [
+    { id: 'no', label: 'No, lo recojo yo', coste_hora: 0,  mult: 0,   min_horas: 0 },
+    { id: 'baja', label: 'Sí, a nivel de suelo', coste_hora: 30, mult: 1.0, min_horas: 1 },
+    { id: 'altura', label: 'Sí, en altura',    coste_hora: 35, mult: 1.3, min_horas: 2 },
+    { id: 'vehiculo', label: 'Sí, en vehículo', coste_hora: 38, mult: 1.4, min_horas: 4 }
+  ]
+};
+
+// Configuración (vendrá de Sheets)
+const CFG = {
+  iva: 0.21,
+  margen: 0.35,
+  km_gratis: 15,
+  coste_km: 0.42,
+  desp_min: 25,
+  umbral_dietas: 100,
+  dietas: 15,
+  factor_complejidad: { 'Sencillo': 1.0, 'Normal': 1.3, 'Complejo': 1.7 },
+  tarifa_diseno: 30
+};
+
+// =======================================================
+// ESTADO
+// =======================================================
+const datos = {};
+let pasoActual = 0;
+
+// =======================================================
+// PASOS DE LA CONVERSACIÓN
+// =======================================================
+const pasos = [
+  {
+    bot: ["¡Hola! 👋 Soy el asistente de presupuestos.", "Voy a hacerte unas preguntas rápidas y te daré una estimación al momento. ¿Empezamos?"],
+    opciones: [{ label: '¡Vamos!', value: 'ok' }]
+  },
+  {
+    bot: ["Genial. ¿Qué tipo de trabajo necesitas?"],
+    opciones: CATALOGO.tipos_trabajo.map(t => ({ label: t.label, value: t.id })),
+    guardar: (val) => {
+      const t = CATALOGO.tipos_trabajo.find(x => x.id === val);
+      datos.tipo_trabajo = t.label;
+      datos.material = t.material;
+      datos.tipo_material = t.tipo;
+    }
+  },
+  {
+    bot: [`Perfecto, <b>${'__tipo_trabajo__'}</b>. ¿Qué tamaño tendrá? Dime el ancho en metros.`],
+    input: { tipo: 'numero', placeholder: 'Ej: 3', sufijo: 'm' },
+    guardar: (val) => { datos.ancho = parseFloat(val.replace(',', '.')); }
+  },
+  {
+    bot: ["¿Y el alto en metros?"],
+    input: { tipo: 'numero', placeholder: 'Ej: 1.5', sufijo: 'm' },
+    guardar: (val) => { datos.alto = parseFloat(val.replace(',', '.')); }
+  },
+  {
+    bot: ["¿Cuántas unidades necesitas?"],
+    opciones: [
+      { label: '1', value: 1 }, { label: '2', value: 2 },
+      { label: '5', value: 5 }, { label: '10', value: 10 },
+      { label: 'Otra cantidad', value: 'otro' }
+    ],
+    guardar: (val) => {
+      if (val === 'otro') { return 'pedir_input'; }
+      datos.cantidad = parseInt(val);
+    }
+  },
+  {
+    bot: ["¿Cómo describirías el diseño?"],
+    opciones: [
+      { label: 'Sencillo (texto/logo)', value: 'Sencillo' },
+      { label: 'Normal (varios elementos)', value: 'Normal' },
+      { label: 'Complejo (mucho detalle)', value: 'Complejo' }
+    ],
+    guardar: (val) => { datos.complejidad = val; }
+  },
+  {
+    bot: ["¿Necesitas que lo instalemos nosotros?"],
+    opciones: CATALOGO.instalaciones.map(i => ({ label: i.label, value: i.id })),
+    guardar: (val) => {
+      const i = CATALOGO.instalaciones.find(x => x.id === val);
+      datos.instalacion = i.label;
+      datos.coste_inst_hora = i.coste_hora;
+      datos.mult_inst = i.mult;
+      datos.min_horas_inst = i.min_horas;
+    }
+  },
+  {
+    bot: ["¿A cuántos kilómetros estás aproximadamente?"],
+    opciones: [
+      { label: 'Aquí cerca (<15 km)', value: 10 },
+      { label: '15-50 km', value: 30 },
+      { label: '50-100 km', value: 75 },
+      { label: 'Más de 100 km', value: 130 }
+    ],
+    guardar: (val) => { datos.distancia_km = parseInt(val); },
+    saltar_si: () => datos.coste_inst_hora === 0
+  },
+  {
+    bot: ["¿Necesitas el trabajo con urgencia (24-48h)?"],
+    opciones: [
+      { label: 'No, plazo normal', value: 'NO' },
+      { label: 'Sí, es urgente', value: 'SI' }
+    ],
+    guardar: (val) => { datos.urgencia = val; }
+  },
+  {
+    bot: ["Perfecto, ya casi está. ¿Cómo te llamas?"],
+    input: { tipo: 'texto', placeholder: 'Tu nombre' },
+    guardar: (val) => { datos.nombre = val; }
+  },
+  {
+    bot: ["Y para enviarte el presupuesto formal por email, ¿cuál es tu correo?"],
+    input: { tipo: 'email', placeholder: 'tu@email.com' },
+    guardar: (val) => { datos.email = val; }
+  },
+  {
+    bot: [`Gracias <b>${'__nombre__'}</b>. Calculando tu presupuesto...`],
+    accion: 'calcular'
+  }
+];
+
+// =======================================================
+// MOTOR DE CONVERSACIÓN
+// =======================================================
+const chat = document.getElementById('chat');
+const quickReplies = document.getElementById('quick-replies');
+const inputRow = document.getElementById('input-row');
+const userInput = document.getElementById('user-input');
+const sendBtn = document.getElementById('send-btn');
+
+function appendMsg(text, who) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + who;
+  div.innerHTML = text;
+  chat.appendChild(div);
+  setTimeout(() => chat.scrollTop = chat.scrollHeight, 50);
+}
+
+function showTyping() {
+  const div = document.createElement('div');
+  div.className = 'typing';
+  div.id = 'typing-indicator';
+  div.innerHTML = '<span></span><span></span><span></span>';
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+function hideTyping() {
+  const t = document.getElementById('typing-indicator');
+  if (t) t.remove();
+}
+
+function clearInputs() {
+  quickReplies.innerHTML = '';
+  inputRow.style.display = 'none';
+  userInput.value = '';
+}
+
+function reemplazarVariables(texto) {
+  return texto.replace(/__(\w+)__/g, (_, k) => datos[k] || '');
+}
+
+async function ejecutarPaso(idx) {
+  const paso = pasos[idx];
+  if (!paso) return;
+
+  // Saltar si la condición lo indica
+  if (paso.saltar_si && paso.saltar_si()) {
+    pasoActual = idx + 1;
+    return ejecutarPaso(pasoActual);
+  }
+
+  clearInputs();
+
+  // Mostrar mensajes del bot uno a uno con typing
+  for (const linea of paso.bot) {
+    showTyping();
+    await sleep(700 + Math.random() * 400);
+    hideTyping();
+    appendMsg(reemplazarVariables(linea), 'bot');
+    await sleep(300);
+  }
+
+  // Acción especial: calcular
+  if (paso.accion === 'calcular') {
+    await sleep(800);
+    showTyping();
+    await sleep(1500);
+    hideTyping();
+    mostrarPresupuesto();
+    return;
+  }
+
+  // Mostrar opciones / input según el paso
+  if (paso.opciones) {
+    paso.opciones.forEach(op => {
+      const btn = document.createElement('button');
+      btn.className = 'qr-btn';
+      btn.textContent = op.label;
+      btn.onclick = () => seleccionar(op);
+      quickReplies.appendChild(btn);
+    });
+  }
+  if (paso.input) {
+    inputRow.style.display = 'flex';
+    userInput.placeholder = paso.input.placeholder;
+    userInput.type = paso.input.tipo === 'email' ? 'email'
+                   : paso.input.tipo === 'numero' ? 'text' : 'text';
+    userInput.focus();
+  }
+}
+
+function seleccionar(op) {
+  const paso = pasos[pasoActual];
+  appendMsg(op.label, 'user');
+
+  if (paso.guardar) {
+    const ret = paso.guardar(op.value);
+    if (ret === 'pedir_input') {
+      // Pedir cantidad libre
+      clearInputs();
+      inputRow.style.display = 'flex';
+      userInput.placeholder = 'Escribe la cantidad';
+      userInput.focus();
+      window.__esperando_cantidad__ = true;
+      return;
+    }
+  }
+
+  pasoActual++;
+  ejecutarPaso(pasoActual);
+}
+
+function enviarInput() {
+  const val = userInput.value.trim();
+  if (!val) return;
+  appendMsg(val, 'user');
+
+  if (window.__esperando_cantidad__) {
+    datos.cantidad = parseInt(val) || 1;
+    window.__esperando_cantidad__ = false;
+    pasoActual++;
+    ejecutarPaso(pasoActual);
+    return;
+  }
+
+  const paso = pasos[pasoActual];
+  if (paso.guardar) paso.guardar(val);
+  pasoActual++;
+  ejecutarPaso(pasoActual);
+}
+
+sendBtn.onclick = enviarInput;
+userInput.onkeydown = (e) => { if (e.key === 'Enter') enviarInput(); };
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// =======================================================
+// CÁLCULO DEL PRESUPUESTO (lógica replicada del backend)
+// =======================================================
+function calcular() {
+  const m = CATALOGO.costes_material[datos.material] || { coste: 5, merma: 0.1 };
+  const superficie = (datos.ancho || 1) * (datos.alto || 1) * (datos.cantidad || 1);
+
+  const c_material = superficie * (1 + m.merma) * m.coste;
+  const c_impresion = superficie * 6;       // tarifa media
+  const c_acabados = superficie * 3.5;
+  const factor_comp = CFG.factor_complejidad[datos.complejidad] || 1.3;
+
+  // Estimar horas de diseño según complejidad
+  const horas_diseno = factor_comp === 1.0 ? 1 : factor_comp === 1.7 ? 4 : 2;
+  const c_diseno = horas_diseno * CFG.tarifa_diseno * factor_comp;
+  const c_produccion = superficie * 2;      // estimación
+
+  const horas_inst = Math.max(datos.min_horas_inst || 0, datos.min_horas_inst || 0);
+  const c_instalacion = horas_inst * (datos.coste_inst_hora || 0) * (datos.mult_inst || 0);
+
+  let c_desp = 0;
+  if (c_instalacion > 0 && datos.distancia_km > 0) {
+    c_desp = Math.max(CFG.desp_min,
+      Math.max(0, datos.distancia_km - CFG.km_gratis) * 2 * CFG.coste_km);
+    if (datos.distancia_km > CFG.umbral_dietas) c_desp += CFG.dietas;
+  }
+
+  let subtotal = c_material + c_impresion + c_acabados + c_diseno + c_produccion
+                + c_instalacion + c_desp;
+
+  // Reglas
+  let ajustes = 0;
+  if (datos.urgencia === 'SI') ajustes += subtotal * 0.25;
+  if (superficie > 20)         ajustes -= subtotal * 0.08;
+  if (datos.tipo_material === 'Rigido') ajustes += 30;
+
+  const base = subtotal + ajustes;
+  const margen = base * CFG.margen;
+  const neto = base + margen;
+  const iva = neto * CFG.iva;
+  const total = neto + iva;
+
+  return {
+    superficie: superficie.toFixed(2),
+    c_material, c_proceso: c_impresion + c_acabados,
+    c_diseno: c_diseno + c_produccion,
+    c_instalacion, c_desp,
+    subtotal, ajustes, margen, neto, iva, total
+  };
+}
+
+function fmt(n) {
+  return n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+}
+
+function mostrarPresupuesto() {
+  const r = calcular();
+  const card = document.createElement('div');
+  card.className = 'quote-card';
+  card.innerHTML = `
+    <div class="quote-card-label">Estimación inicial</div>
+    <h2>${datos.tipo_trabajo} · ${datos.ancho}×${datos.alto} m${datos.cantidad > 1 ? ' · ' + datos.cantidad + ' uds' : ''}</h2>
+    <div class="quote-rows">
+      <div class="quote-row"><span>Materiales</span><span>${fmt(r.c_material)}</span></div>
+      <div class="quote-row"><span>Impresión y acabados</span><span>${fmt(r.c_proceso)}</span></div>
+      <div class="quote-row"><span>Diseño y producción</span><span>${fmt(r.c_diseno)}</span></div>
+      ${r.c_instalacion > 0 ? `<div class="quote-row"><span>Instalación</span><span>${fmt(r.c_instalacion)}</span></div>` : ''}
+      ${r.c_desp > 0 ? `<div class="quote-row"><span>Desplazamiento</span><span>${fmt(r.c_desp)}</span></div>` : ''}
+      <div class="quote-row"><span>IVA (21%)</span><span>${fmt(r.iva)}</span></div>
+    </div>
+    <div class="quote-total">
+      <div class="quote-total-label">Total estimado</div>
+      <div class="quote-total-amount">${fmt(r.total)}</div>
+    </div>
+    <div class="quote-note">Te hemos enviado este presupuesto a <b style="color:#fff">${datos.email}</b>. Nos pondremos en contacto en breve.</div>
+  `;
+  chat.appendChild(card);
+  chat.scrollTop = chat.scrollHeight;
+
+  setTimeout(() => {
+    appendMsg('¡Listo! Si quieres afinar el presupuesto o aclarar algo, escríbenos por WhatsApp o llámanos. Y si lo prefieres, podemos empezar de nuevo. ✨', 'bot');
+    const btn = document.createElement('button');
+    btn.className = 'restart';
+    btn.textContent = '↻ Hacer otro presupuesto';
+    btn.onclick = () => location.reload();
+    chat.appendChild(btn);
+    chat.scrollTop = chat.scrollHeight;
+  }, 800);
+
+  // === AQUÍ es donde llamarías al Apps Script real ===
+  // fetch(URL_DEL_APPS_SCRIPT, {
+  //   method: 'POST',
+  //   body: JSON.stringify(datos)
+  // });
+}
+
+// Iniciar
+ejecutarPaso(0);
+</script>
+
+</body>
+</html>
